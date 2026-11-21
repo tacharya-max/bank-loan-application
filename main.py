@@ -11,9 +11,7 @@ from routers.loan_applications import router as loan_router
 from routers.loan_status import router as status_router
 from routers.auth import router as auth_router
 
-
 app = FastAPI()
-
 
 @app.get("/")
 def home():
@@ -49,3 +47,6 @@ app.include_router(
     prefix="/auth",
     tags=["Authentication"]
 )
+
+
+# Test@12345

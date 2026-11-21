@@ -46,3 +46,8 @@ def get_current_user(
         )
 
     return user
+
+def get_current_user_role(
+    current_user: User = Depends(get_current_user)
+):
+    return current_user.role

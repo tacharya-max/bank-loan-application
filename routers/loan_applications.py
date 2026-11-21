@@ -4,18 +4,17 @@ from schemas.loan import LoanCreate, LoanResponse, LoanStatusUpdate, LoanUpdate
 from sqlalchemy.orm import Session
 from database import get_db
 from models.loan_application import LoanApplication as LoanApplicationModel
-from utils.auth_dependency import get_current_user
 from models.user import User
-
+from utils.auth_dependency import get_current_user
+from utils.pagination import pagination
 
 router = APIRouter()
-
-
 
 
 @router.get("/search", response_model=list[LoanResponse])
 def search_loan_applications(
     loan_type: str = None,
+    pagination_data: dict = Depends(pagination),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -34,10 +33,16 @@ def search_loan_applications(
 
     if loan_type is not None:
         query = query.filter(
-            LoanApplicationModel.loan_type.ilike(f"%{loan_type}%")
+            LoanApplicationModel.loan_type == loan_type
         )
 
-    return query.all()
+    loans = query.offset(
+        pagination_data["skip"]
+    ).limit(
+        pagination_data["limit"]
+    ).all()
+
+    return loans
 
 
 
@@ -84,10 +89,18 @@ def check_cookie(user_token: str = Cookie(None)):
 
 @router.get("/", response_model=list[LoanResponse])
 def get_loan_applications(
+    pagination_data: dict = Depends(pagination),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)):
+    current_user: User = Depends(get_current_user)
+):
     loans = db.query(LoanApplicationModel).filter(
-        LoanApplicationModel.user_id == current_user.id).all()
+        LoanApplicationModel.user_id == current_user.id
+    ).offset(
+        pagination_data["skip"]
+    ).limit(
+        pagination_data["limit"]
+    ).all()
+
     return loans
 
 
@@ -227,6 +240,7 @@ def delete_loan(
     db.commit()
 
     return Response(status_code=204)
+
 
         
 

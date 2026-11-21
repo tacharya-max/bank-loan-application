@@ -6,6 +6,7 @@ from models.loan_application import LoanApplication as LoanApplicationModel
 from models.user import User
 from utils.auth_dependency import get_current_user
 from schemas.loan import LoanStatusUpdate, LoanResponse
+from utils.role_dependency import require_role
 
 
 router = APIRouter()
@@ -53,20 +54,15 @@ def get_loan_status(
         "loan_status": loan.loan_status
     }
 
-
 @router.patch("/{application_id}/status", response_model=LoanResponse)
 def update_loan_status(
     application_id: int,
     update: LoanStatusUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(
+        require_role("loan_officer", "admin")
+    )
 ):
-    if current_user.role not in ["loan_officer", "admin"]:
-        raise HTTPException(
-            status_code=403,
-            detail="You are not authorized to update loan status"
-        )
-
     existing_loan = db.query(LoanApplicationModel).filter(
         LoanApplicationModel.application_id == application_id
     ).first()
