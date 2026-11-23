@@ -1,5 +1,6 @@
 
-from fastapi import APIRouter, HTTPException,Response,Header,Cookie,Depends
+from fastapi import APIRouter, HTTPException,Response,Cookie,Depends,BackgroundTasks
+import time
 from schemas.loan import LoanCreate, LoanResponse, LoanStatusUpdate, LoanUpdate
 from sqlalchemy.orm import Session
 from database import get_db
@@ -9,6 +10,23 @@ from utils.auth_dependency import get_current_user
 from utils.pagination import pagination
 
 router = APIRouter()
+
+def send_loan_notification(application_id, email, loan_type):
+
+    time.sleep(3)
+
+    print(f"""
+    Email sent successfully!
+
+    To: {email}
+    Subject: Loan Application Received
+
+    Your {loan_type} loan application
+    (ID: {application_id}) has been
+    successfully submitted.
+
+    Our loan officer will review your application shortly.
+    """)
 
 
 @router.get("/search", response_model=list[LoanResponse])
@@ -126,7 +144,9 @@ def get_single_loan_application(
 
 
 @router.post("/", response_model=LoanResponse, status_code=201)
-def create_loan(loan: LoanCreate, db: Session = Depends(get_db),
+def create_loan(loan: LoanCreate,
+                background_tasks: BackgroundTasks,
+                 db: Session = Depends(get_db),
                 current_user: User = Depends(get_current_user)):
 
     new_loan = LoanApplicationModel(
@@ -142,6 +162,13 @@ def create_loan(loan: LoanCreate, db: Session = Depends(get_db),
     db.add(new_loan)
     db.commit()
     db.refresh(new_loan)
+
+    background_tasks.add_task(
+        send_loan_notification,
+        new_loan.application_id,
+        current_user.email,
+        new_loan.loan_type
+    )
 
     return new_loan
 
@@ -240,6 +267,7 @@ def delete_loan(
     db.commit()
 
     return Response(status_code=204)
+
 
 
         

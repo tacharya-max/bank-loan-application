@@ -10,8 +10,36 @@ from models.loan_application import LoanApplication
 from routers.loan_applications import router as loan_router
 from routers.loan_status import router as status_router
 from routers.auth import router as auth_router
+from fastapi import Request
+import time
+from fastapi.middleware.cors import CORSMiddleware
+
+
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+@app.middleware("http")
+async def logging_middleware(request: Request, call_next):
+
+    start_time = time.time()
+
+    response = await call_next(request)
+
+    process_time = time.time() - start_time
+
+    print("Method:", request.method)
+    print("Path:", request.url.path)
+    print("Response Time:", process_time)
+
+    return response
 
 @app.get("/")
 def home():
@@ -49,4 +77,5 @@ app.include_router(
 )
 
 
-# Test@12345
+
+
