@@ -1,6 +1,6 @@
 
-from fastapi import APIRouter, HTTPException,Response,Cookie,Depends,BackgroundTasks
-import time
+import json
+from fastapi import APIRouter, HTTPException,Response,Cookie,Depends
 from schemas.loan import LoanCreate, LoanResponse, LoanStatusUpdate, LoanUpdate
 from sqlalchemy.orm import Session
 from database import get_db
@@ -8,25 +8,11 @@ from models.loan_application import LoanApplication as LoanApplicationModel
 from models.user import User
 from utils.auth_dependency import get_current_user
 from utils.pagination import pagination
+from utils.redis_client import redis_client, clear_user_loan_cache
+from tasks import send_loan_notification
 
 router = APIRouter()
 
-def send_loan_notification(application_id, email, loan_type):
-
-    time.sleep(3)
-
-    print(f"""
-    Email sent successfully!
-
-    To: {email}
-    Subject: Loan Application Received
-
-    Your {loan_type} loan application
-    (ID: {application_id}) has been
-    successfully submitted.
-
-    Our loan officer will review your application shortly.
-    """)
 
 
 @router.get("/search", response_model=list[LoanResponse])
@@ -105,12 +91,27 @@ def check_cookie(user_token: str = Cookie(None)):
     }
 
 
+
 @router.get("/", response_model=list[LoanResponse])
 def get_loan_applications(
     pagination_data: dict = Depends(pagination),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    cache_key = (
+        f"loans:user:{current_user.id}:"
+        f"skip:{pagination_data['skip']}:"
+        f"limit:{pagination_data['limit']}"
+    )
+
+    cached_data = redis_client.get(cache_key)
+
+    if cached_data:
+        print("CACHE HIT")
+        return json.loads(cached_data)
+
+    print("CACHE MISS")
+
     loans = db.query(LoanApplicationModel).filter(
         LoanApplicationModel.user_id == current_user.id
     ).offset(
@@ -119,7 +120,19 @@ def get_loan_applications(
         pagination_data["limit"]
     ).all()
 
-    return loans
+    response_data = [
+        LoanResponse.model_validate(loan).model_dump(mode="json")
+        for loan in loans
+    ]
+
+    redis_client.setex(
+        cache_key,
+        60,
+        json.dumps(response_data)
+    )
+
+    return response_data
+
 
 
 @router.get("/{application_id}", response_model=LoanResponse)
@@ -145,7 +158,6 @@ def get_single_loan_application(
 
 @router.post("/", response_model=LoanResponse, status_code=201)
 def create_loan(loan: LoanCreate,
-                background_tasks: BackgroundTasks,
                  db: Session = Depends(get_db),
                 current_user: User = Depends(get_current_user)):
 
@@ -161,15 +173,14 @@ def create_loan(loan: LoanCreate,
 
     db.add(new_loan)
     db.commit()
+    clear_user_loan_cache(current_user.id)
     db.refresh(new_loan)
 
-    background_tasks.add_task(
-        send_loan_notification,
-        new_loan.application_id,
-        current_user.email,
-        new_loan.loan_type
-    )
-
+    send_loan_notification.delay(
+    new_loan.application_id,
+    current_user.email,
+    new_loan.loan_type
+)
     return new_loan
 
 
@@ -201,6 +212,7 @@ def replace_loan(
 
    
     db.commit()
+    clear_user_loan_cache(current_user.id)
     db.refresh(existing_loan)
     return existing_loan
     
@@ -240,6 +252,7 @@ def update_loan_application(
             setattr(existing_loan, field, value)
 
     db.commit()
+    clear_user_loan_cache(current_user.id)
     db.refresh(existing_loan)
 
     return existing_loan
@@ -265,6 +278,8 @@ def delete_loan(
 
     db.delete(existing_loan)
     db.commit()
+    clear_user_loan_cache(current_user.id)
+
 
     return Response(status_code=204)
 

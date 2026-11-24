@@ -9,9 +9,14 @@ from utils.security import hash_password, verify_password
 from utils.token import create_access_token, create_refresh_token,verify_refresh_token,verify_access_token
 from utils.auth_dependency import get_current_user
 from datetime import datetime, timezone
-from utils.redis_client import blacklist_token, is_token_blacklisted
 from fastapi.security import OAuth2PasswordRequestForm
 from utils.auth_dependency import get_current_user, oauth2_scheme
+from fastapi import Request
+from utils.redis_client import (
+    blacklist_token,
+    is_token_blacklisted,
+    check_token_bucket
+)
 
 router = APIRouter()
 
@@ -51,11 +56,24 @@ def signup(
 
 
 
+
 @router.post("/login", response_model=TokenResponse)
 def login(
+    request: Request,
     login_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db)
 ):
+    client_ip = request.client.host if request.client else "unknown"
+
+    allowed, remaining_tokens, retry_after = check_token_bucket(client_ip)
+
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many login attempts. Please try again later.",
+            headers={"Retry-After": str(retry_after)}
+        )
+
     user = db.query(User).filter(
         User.email == login_data.username
     ).first()
@@ -88,6 +106,7 @@ def login(
         "refresh_token": refresh_token,
         "token_type": "bearer"
     }
+
 
 
 
