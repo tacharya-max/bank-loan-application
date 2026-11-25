@@ -5,8 +5,8 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models.user import User
-from utils.token import verify_access_token
 from utils.redis_client import is_token_blacklisted
+from utils.token import verify_access_token
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 

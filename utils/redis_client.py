@@ -1,9 +1,9 @@
 import redis
 
-redis_client = redis.Redis(
-    host="localhost",
-    port=6379,
-    db=0,
+from config import settings
+
+redis_client = redis.Redis.from_url(
+    settings.REDIS_URL,
     decode_responses=True
 )
 
@@ -44,10 +44,7 @@ def check_rate_limit(client_ip: str, limit: int = 5, window: int = 60):
     if current_count == 1:
         redis_client.expire(key, window)
 
-    if current_count > limit:
-        return False
-
-    return True
+    return current_count <= limit
 
 
 

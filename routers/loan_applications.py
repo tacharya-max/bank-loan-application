@@ -1,15 +1,17 @@
 
 import json
-from fastapi import APIRouter, HTTPException,Response,Cookie,Depends
-from schemas.loan import LoanCreate, LoanResponse, LoanStatusUpdate, LoanUpdate
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
+
 from database import get_db
 from models.loan_application import LoanApplication as LoanApplicationModel
 from models.user import User
+from schemas.loan import LoanCreate, LoanResponse, LoanUpdate
+from tasks import send_loan_notification
 from utils.auth_dependency import get_current_user
 from utils.pagination import pagination
-from utils.redis_client import redis_client, clear_user_loan_cache
-from tasks import send_loan_notification
+from utils.redis_client import clear_user_loan_cache, redis_client
 
 router = APIRouter()
 
@@ -17,7 +19,7 @@ router = APIRouter()
 
 @router.get("/search", response_model=list[LoanResponse])
 def search_loan_applications(
-    loan_type: str = None,
+    loan_type: str | None = None,
     pagination_data: dict = Depends(pagination),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)

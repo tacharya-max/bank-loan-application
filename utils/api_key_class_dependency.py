@@ -1,5 +1,6 @@
 from fastapi import Header, HTTPException
 
+
 class VerifyAPIKey:
 
     def __init__(self, expected_key):

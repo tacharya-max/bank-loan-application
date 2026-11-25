@@ -1,5 +1,6 @@
 
 import time
+
 from celery_app import celery_app
 
 
@@ -13,7 +14,7 @@ def send_loan_notification(
 
     time.sleep(3)
 
-    print(f"Loan notification sent successfully!")
+    print("Loan notification sent successfully!")
     print(f"Application ID: {application_id}")
     print(f"Loan Type: {loan_type}")
 

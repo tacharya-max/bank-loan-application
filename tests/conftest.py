@@ -1,27 +1,35 @@
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from database import DATABASE_URL, Base, get_db
 from main import app
-
 from models.user import User
 from utils.security import hash_password
 from utils.token import create_access_token
 
+# Separate test database configuration
+test_db_url = make_url(DATABASE_URL)
 
-# Separate test database
-TEST_DATABASE_URL = (
-    DATABASE_URL.rsplit("/", 1)[0] + "/bank_loan_test_db"
+test_db_host = os.getenv("TEST_DB_HOST", "localhost")
+
+if test_db_host:
+    test_db_url = test_db_url.set(host=test_db_host)
+
+TEST_DATABASE_URL = test_db_url.set(
+    database="bank_loan_test_db"
 )
 
+# Test database engine
 test_engine = create_engine(TEST_DATABASE_URL)
 
 TestingSessionLocal = sessionmaker(
@@ -47,6 +55,7 @@ def override_database():
     yield
 
     app.dependency_overrides.pop(get_db, None)
+
 
 # Create test client
 @pytest.fixture

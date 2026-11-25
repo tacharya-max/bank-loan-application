@@ -1,13 +1,13 @@
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from database import get_db
 from models.loan_application import LoanApplication as LoanApplicationModel
 from models.user import User
+from schemas.loan import LoanResponse, LoanStatusUpdate
 from utils.auth_dependency import get_current_user
-from schemas.loan import LoanStatusUpdate, LoanResponse
 from utils.role_dependency import require_role
-
 
 router = APIRouter()
 

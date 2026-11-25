@@ -1,4 +1,5 @@
 from fastapi import Depends, HTTPException
+
 from models.user import User
 from utils.auth_dependency import get_current_user
 

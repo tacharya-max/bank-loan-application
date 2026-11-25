@@ -2,11 +2,7 @@
 from logging.config import fileConfig
 
 from alembic import context
-
 from database import Base, engine
-from models.user import User
-from models.loan_application import LoanApplication
-
 
 # Alembic configuration
 config = context.config

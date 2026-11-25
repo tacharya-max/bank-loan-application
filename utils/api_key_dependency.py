@@ -1,6 +1,5 @@
 from fastapi import Header, HTTPException
 
-
 API_KEY = "my-secret-key"
 
 

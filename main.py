@@ -1,20 +1,15 @@
 
-from fastapi import FastAPI, Depends
-from sqlalchemy.orm import Session
+import time
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from database import get_db
-from models.user import User
-from models.loan_application import LoanApplication
-
+from routers.auth import router as auth_router
 from routers.loan_applications import router as loan_router
 from routers.loan_status import router as status_router
-from routers.auth import router as auth_router
-from fastapi import Request
-import time
-from fastapi.middleware.cors import CORSMiddleware
-
-
 
 app = FastAPI()
 
@@ -44,6 +39,12 @@ async def logging_middleware(request: Request, call_next):
 @app.get("/")
 def home():
     return {"message": "Hello"}
+
+@app.get("/health")
+def health_check():
+    return {
+        "status": "healthy"
+    }
 
 
 @app.get("/db-check")

@@ -1,9 +1,10 @@
-
 from celery import Celery
+
+from config import settings
 
 celery_app = Celery(
     "bank_loan",
-    broker="redis://localhost:6379/1",
-    backend="redis://localhost:6379/2",
+    broker=settings.CELERY_BROKER_URL,
+    backend=settings.CELERY_RESULT_BACKEND,
     include=["tasks"]
 )

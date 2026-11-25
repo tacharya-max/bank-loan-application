@@ -40,3 +40,8 @@ uvicorn==0.54.0
 httpcore2==2.16.2
 httpx2==2.16.2
 truststore==0.10.5
+gunicorn==27.0.1
+uvicorn-worker==0.4.0
+celery==5.7.0
+pydantic-settings==2.16.3
+ruff==0.17.6

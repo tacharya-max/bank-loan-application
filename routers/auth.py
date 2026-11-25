@@ -1,21 +1,27 @@
-from fastapi import APIRouter , Depends , HTTPException , status
-from sqlalchemy.orm import Session
-# from sqlalchemy.exc import IntegrityError
+from datetime import UTC, datetime
 
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import OAuth2PasswordRequestForm
+from sqlalchemy.orm import Session
+
+# from sqlalchemy.exc import IntegrityError
 from database import get_db
 from models.user import User
-from schemas.auth_schema import UserSignup, UserResponse, UserLogin, TokenResponse,RefreshTokenRequest,LogoutRequest
-from utils.security import hash_password, verify_password
-from utils.token import create_access_token, create_refresh_token,verify_refresh_token,verify_access_token
-from utils.auth_dependency import get_current_user
-from datetime import datetime, timezone
-from fastapi.security import OAuth2PasswordRequestForm
+from schemas.auth_schema import (
+    LogoutRequest,
+    RefreshTokenRequest,
+    TokenResponse,
+    UserResponse,
+    UserSignup,
+)
 from utils.auth_dependency import get_current_user, oauth2_scheme
-from fastapi import Request
-from utils.redis_client import (
-    blacklist_token,
-    is_token_blacklisted,
-    check_token_bucket
+from utils.redis_client import blacklist_token, check_token_bucket, is_token_blacklisted
+from utils.security import hash_password, verify_password
+from utils.token import (
+    create_access_token,
+    create_refresh_token,
+    verify_access_token,
+    verify_refresh_token,
 )
 
 router = APIRouter()
@@ -65,8 +71,7 @@ def login(
 ):
     client_ip = request.client.host if request.client else "unknown"
 
-    allowed, remaining_tokens, retry_after = check_token_bucket(client_ip)
-
+    allowed, _remaining_tokens, retry_after = check_token_bucket(client_ip)
     if not allowed:
         raise HTTPException(
             status_code=429,
@@ -186,7 +191,7 @@ def logout(
             detail="Tokens do not belong to the logged-in user"
         )
 
-    current_time = datetime.now(timezone.utc).timestamp()
+    current_time = datetime.now(UTC).timestamp()
 
     access_expiry = int(access_payload["exp"])
     refresh_expiry = int(refresh_payload["exp"])
