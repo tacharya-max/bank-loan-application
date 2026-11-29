@@ -1,8 +1,9 @@
+import logging
 from datetime import UTC, datetime
-
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import SQLAlchemyError
 
 # from sqlalchemy.exc import IntegrityError
 from database import get_db
@@ -24,6 +25,7 @@ from utils.token import (
     verify_refresh_token,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 @router.post(
@@ -71,28 +73,47 @@ def login(
 ):
     client_ip = request.client.host if request.client else "unknown"
 
+    logger.debug("Login attempt started")
+
     allowed, _remaining_tokens, retry_after = check_token_bucket(client_ip)
+
     if not allowed:
+        logger.warning("Too many login attempts from IP: %s", client_ip)
+
         raise HTTPException(
             status_code=429,
             detail="Too many login attempts. Please try again later.",
             headers={"Retry-After": str(retry_after)}
         )
 
-    user = db.query(User).filter(
-        User.email == login_data.username
-    ).first()
+    # Database query
+    try:
+        user = db.query(User).filter(
+            User.email == login_data.username
+        ).first()
+
+    except SQLAlchemyError:
+        logger.exception("Database error during login")
+
+        raise HTTPException(
+            status_code=500,
+            detail="Internal server error"
+        )
 
     if not user or not verify_password(
         login_data.password,
         user.hashed_password
     ):
+        logger.warning("Invalid login credentials")
+
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password"
         )
 
     if not user.is_active:
+        logger.warning("Inactive account login attempt")
+
         raise HTTPException(
             status_code=403,
             detail="Account is inactive"
@@ -105,6 +126,8 @@ def login(
 
     access_token = create_access_token(token_data)
     refresh_token = create_refresh_token(token_data)
+
+    logger.info("User login successful. User ID: %s", user.id)
 
     return {
         "access_token": access_token,

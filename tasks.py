@@ -1,7 +1,10 @@
 
+import logging
 import time
 
 from celery_app import celery_app
+
+logger = logging.getLogger(__name__)
 
 
 @celery_app.task
@@ -10,13 +13,13 @@ def send_loan_notification(
     email: str,
     loan_type: str
 ):
-    print(f"Sending loan notification to {email}")
+    logger.info("Sending loan notification to %s", email)
 
     time.sleep(3)
 
-    print("Loan notification sent successfully!")
-    print(f"Application ID: {application_id}")
-    print(f"Loan Type: {loan_type}")
+    logger.info("Loan notification sent successfully!")
+    logger.info("Application ID: %s", application_id)
+    logger.info("Loan Type: %s", loan_type)
 
     return {
         "status": "success",

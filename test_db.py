@@ -1,13 +1,17 @@
+
+import logging
+
 from sqlalchemy import text
 
 from database import engine
 
+logger = logging.getLogger(__name__)
+
 try:
     with engine.connect() as connection:
         result = connection.execute(text("SELECT 1"))
-        print("Database connected successfully!")
-        print("Result:", result.scalar())
+        logger.info("Database connected successfully!")
+        logger.info("Database result: %s", result.scalar())
 
-except Exception as e:
-    print("Database connection failed!")
-    print("Error:", e)
+except Exception:
+    logger.exception("Database connection failed!")

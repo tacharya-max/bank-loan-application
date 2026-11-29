@@ -11,11 +11,11 @@ COPY . .
 
 # Create a non-root user
 RUN useradd --create-home appuser \
-    && chown -R appuser:appuser /app
+    && mkdir -p /tmp/prometheus-multiproc \
+    && chown -R appuser:appuser /app /tmp/prometheus-multiproc
 
-# Run application as non-root user
 USER appuser
 
 EXPOSE 8000
 
-CMD ["gunicorn", "main:app", "--worker-class", "uvicorn_worker.UvicornWorker", "--workers", "2", "--bind", "0.0.0.0:8000"]
+CMD ["sh", "-c", "rm -f /tmp/prometheus-multiproc/* && exec gunicorn main:app --config gunicorn.conf.py --worker-class uvicorn_worker.UvicornWorker --workers 2 --bind 0.0.0.0:8000"]

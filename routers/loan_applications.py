@@ -1,6 +1,6 @@
 
 import json
-
+import logging
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
@@ -13,9 +13,8 @@ from utils.auth_dependency import get_current_user
 from utils.pagination import pagination
 from utils.redis_client import clear_user_loan_cache, redis_client
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
-
-
 
 @router.get("/search", response_model=list[LoanResponse])
 def search_loan_applications(
@@ -109,10 +108,10 @@ def get_loan_applications(
     cached_data = redis_client.get(cache_key)
 
     if cached_data:
-        print("CACHE HIT")
+        logger.info("CACHE HIT")
         return json.loads(cached_data)
 
-    print("CACHE MISS")
+    logger.info("CACHE MISS")
 
     loans = db.query(LoanApplicationModel).filter(
         LoanApplicationModel.user_id == current_user.id
