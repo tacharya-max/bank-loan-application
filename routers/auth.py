@@ -166,23 +166,28 @@ def get_my_profile(
     }
 
 
+
 @router.post(
     "/refresh",
     response_model=APIResponse[dict],
-    summary="Refresh access token",
-    description="Generate a new access token using a valid refresh token."
+    summary="Refresh access and refresh tokens",
+    description="Rotate refresh token and generate new access token."
 )
 def refresh_access_token(
     token_data: RefreshTokenRequest,
     db: Session = Depends(get_db)
 ):
-    if is_token_blacklisted(token_data.refresh_token):
+    old_refresh_token = token_data.refresh_token
+
+    # Check whether token is already revoked
+    if is_token_blacklisted(old_refresh_token):
         raise HTTPException(
             status_code=401,
             detail="Refresh token has been revoked. Please login again."
         )
 
-    payload = verify_refresh_token(token_data.refresh_token)
+    # Verify refresh token
+    payload = verify_refresh_token(old_refresh_token)
 
     if payload is None:
         raise HTTPException(
@@ -190,9 +195,10 @@ def refresh_access_token(
             detail="Invalid or expired refresh token"
         )
 
+    # Validate user ID
     user_id = payload.get("sub")
 
-    if user_id is None:
+    if not isinstance(user_id, str) or not user_id.isdigit():
         raise HTTPException(
             status_code=401,
             detail="Invalid refresh token payload"
@@ -208,19 +214,33 @@ def refresh_access_token(
             detail="User not found or inactive"
         )
 
-    new_access_token = create_access_token({
+    # Generate new tokens
+    token_data = {
         "sub": str(user.id),
         "role": user.role
-    })
+    }
+
+    new_access_token = create_access_token(token_data)
+    new_refresh_token = create_refresh_token(token_data)
+
+    # Revoke old refresh token
+    current_time = int(datetime.now(UTC).timestamp())
+    refresh_expiry = int(payload["exp"])
+    remaining_time = refresh_expiry - current_time
+
+    if remaining_time > 0:
+        blacklist_token(old_refresh_token, remaining_time)
 
     return {
         "success": True,
-        "message": "Access token refreshed successfully",
+        "message": "Tokens refreshed successfully",
         "data": {
             "access_token": new_access_token,
+            "refresh_token": new_refresh_token,
             "token_type": "bearer"
         }
     }
+
 
 
 @router.post(

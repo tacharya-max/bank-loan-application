@@ -35,5 +35,13 @@ class User(Base):
     # One User -> Many Loan Applications
     loan_applications = relationship(
         "LoanApplication",
-        back_populates="user"
+        back_populates="user",
+        foreign_keys="LoanApplication.user_id"
     )
+
+   # Loans assigned to this user as a Loan Officer
+    assigned_loans = relationship(
+    "LoanApplication",
+    back_populates="assigned_officer",
+    foreign_keys="LoanApplication.assigned_officer_id"
+)

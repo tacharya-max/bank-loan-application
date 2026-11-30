@@ -3,6 +3,9 @@ from logging.config import fileConfig
 
 from alembic import context
 from database import Base, engine
+# Import models so their tables register with Base.metadata
+from models.user import User  # noqa: F401
+from models.loan_application import LoanApplication  # noqa: F401
 
 # Alembic configuration
 config = context.config

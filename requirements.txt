@@ -14,7 +14,6 @@ click-plugins==1.1.1.2
 click-repl==0.4.1
 cryptography==50.0.2
 dnspython==2.9.2
-ecdsa==0.19.2
 email-validator==2.4.0
 fastapi==0.162.0
 gunicorn==27.0.1
@@ -42,7 +41,7 @@ Pygments==2.21.0
 pytest==9.2.0
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
-python-jose==3.5.0
+PyJWT==2.15.1
 python-json-logger==4.2.0
 python-multipart==0.0.34
 redis==8.1.0
@@ -61,3 +60,4 @@ uvicorn==0.54.0
 uvicorn-worker==0.4.0
 vine==5.1.0
 wcwidth==0.9.5
+pip-audit

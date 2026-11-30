@@ -1,9 +1,11 @@
 
 from pydantic import BaseModel, EmailStr, Field
 
+from schemas.common import SecureRequestModel
+
 
 # Signup Request Schema
-class UserSignup(BaseModel):
+class UserSignup(SecureRequestModel):
 
     full_name: str = Field(
         min_length=2,
@@ -35,7 +37,7 @@ class UserResponse(BaseModel):
     is_active: bool
 
 
-class UserLogin(BaseModel):
+class UserLogin(SecureRequestModel):
     email: EmailStr
     password: str
 
@@ -43,10 +45,12 @@ class UserLogin(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
-    token_type: str = "bearer"    
+    token_type: str = "bearer"
 
-class RefreshTokenRequest(BaseModel):
-    refresh_token: str   
 
-class LogoutRequest(BaseModel):
-    refresh_token: str     
+class RefreshTokenRequest(SecureRequestModel):
+    refresh_token: str
+
+
+class LogoutRequest(SecureRequestModel):
+    refresh_token: str

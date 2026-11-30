@@ -1,5 +1,6 @@
 
 import os
+os.environ["SENTRY_DSN"] = ""
 import sys
 from pathlib import Path
 

@@ -23,6 +23,13 @@ class LoanApplication(Base):
         nullable=False
     )
 
+    # Assigned Loan Officer
+    assigned_officer_id = Column(
+    Integer,
+    ForeignKey("users.id"),
+    nullable=True
+)
+
     # Loan details
     loan_type = Column(String(50), nullable=False)
 
@@ -51,5 +58,12 @@ class LoanApplication(Base):
     # Many Loan Applications -> One User
     user = relationship(
         "User",
-        back_populates="loan_applications"
+        back_populates="loan_applications",
+        foreign_keys=[user_id]
     )
+
+    assigned_officer = relationship(
+    "User",
+    back_populates="assigned_loans",
+    foreign_keys=[assigned_officer_id]
+)

@@ -2,7 +2,7 @@
 import json
 import logging
 
-from fastapi import APIRouter, Body, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -89,14 +89,19 @@ def search_loan_applications(
 
     if current_user.role == "applicant":
         query = query.filter(
-            LoanApplicationModel.user_id == current_user.id
-        )
+        LoanApplicationModel.user_id == current_user.id
+    )
 
-    elif current_user.role not in ["loan_officer", "admin"]:
+    elif current_user.role == "loan_officer":
+        query = query.filter(
+        LoanApplicationModel.assigned_officer_id == current_user.id
+    )
+
+    elif current_user.role != "admin":
         raise HTTPException(
-            status_code=403,
-            detail="You are not allowed to search loan applications"
-        )
+        status_code=403,
+        detail="You are not allowed to search loan applications"
+    )
 
     if loan_type is not None:
         query = query.filter(
@@ -196,80 +201,6 @@ def get_info(response: Response):
         "message": "Application information fetched successfully",
         "data": {
             "message": "Application information"
-        }
-    }
-
-
-# 4. Set Login Cookie (Demo)
-@router.get(
-    "/login",
-    response_model=APIResponse[dict],
-    summary="Set login cookie",
-    description="Sets an HTTP-only user token cookie for demonstration.",
-    responses={
-        200: {
-            "description": "Cookie set successfully",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "success": True,
-                        "message": "Login successful",
-                        "data": {
-                            "cookie_set": True
-                        }
-                    }
-                }
-            }
-        }
-    }
-)
-def login(response: Response):
-    response.set_cookie(
-        key="user_token",
-        value="abc123",
-        httponly=True,
-        secure=False,
-        samesite="lax"
-    )
-
-    return {
-        "success": True,
-        "message": "Login successful",
-        "data": {
-            "cookie_set": True
-        }
-    }
-
-
-# 5. Check User Cookie
-@router.get(
-    "/check-cookie",
-    response_model=APIResponse[dict],
-    summary="Check user cookie",
-    description="Reads and returns the user_token cookie.",
-    responses={
-        200: {
-            "description": "Cookie checked successfully",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "success": True,
-                        "message": "Cookie checked successfully",
-                        "data": {
-                            "user_token": "abc123"
-                        }
-                    }
-                }
-            }
-        }
-    }
-)
-def check_cookie(user_token: str | None = Cookie(None)):
-    return {
-        "success": True,
-        "message": "Cookie checked successfully",
-        "data": {
-            "user_token": user_token
         }
     }
 

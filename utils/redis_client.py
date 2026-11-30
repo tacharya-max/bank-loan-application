@@ -8,10 +8,10 @@ redis_client = redis.Redis.from_url(
 )
 
 def blacklist_token(token: str, expires_in: int):
-    redis_client.setex(
+    redis_client.set(
         f"blacklist:{token}",
-        expires_in,
-        "true"
+        "true",
+        ex=max(1, int(expires_in))
     )
 
 def is_token_blacklisted(token: str) -> bool:

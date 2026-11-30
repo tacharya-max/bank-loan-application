@@ -1,12 +1,11 @@
 
 from datetime import UTC, datetime, timedelta
 
-from dotenv import load_dotenv
-from jose import JWTError, jwt
+import jwt
+from jwt import InvalidTokenError
 
 from config import settings
-
-load_dotenv()
+from uuid import uuid4
 
 SECRET_KEY = settings.SECRET_KEY
 ALGORITHM = settings.ALGORITHM
@@ -42,6 +41,7 @@ def create_refresh_token(data: dict) -> str:
 
     token_data = data.copy()
     token_data["type"] = "refresh"
+    token_data["jti"] = str(uuid4())
 
     expire = datetime.now(UTC) + timedelta(
         days=REFRESH_TOKEN_EXPIRE_DAYS
@@ -71,7 +71,7 @@ def verify_access_token(token: str) -> dict | None:
 
         return payload
 
-    except JWTError:
+    except InvalidTokenError:
         return None
 
 
@@ -90,5 +90,5 @@ def verify_refresh_token(token: str) -> dict | None:
 
         return payload
 
-    except JWTError:
+    except InvalidTokenError:
         return None
