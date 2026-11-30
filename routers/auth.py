@@ -1,11 +1,12 @@
+
 import logging
 from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import SQLAlchemyError
 
-# from sqlalchemy.exc import IntegrityError
 from database import get_db
 from models.user import User
 from schemas.auth_schema import (
@@ -15,8 +16,13 @@ from schemas.auth_schema import (
     UserResponse,
     UserSignup,
 )
+from schemas.common import APIResponse
 from utils.auth_dependency import get_current_user, oauth2_scheme
-from utils.redis_client import blacklist_token, check_token_bucket, is_token_blacklisted
+from utils.redis_client import (
+    blacklist_token,
+    check_token_bucket,
+    is_token_blacklisted,
+)
 from utils.security import hash_password, verify_password
 from utils.token import (
     create_access_token,
@@ -26,19 +32,21 @@ from utils.token import (
 )
 
 logger = logging.getLogger(__name__)
+
 router = APIRouter()
+
 
 @router.post(
     "/signup",
-    response_model=UserResponse,
-    status_code=status.HTTP_201_CREATED
+    response_model=APIResponse[UserResponse],
+    status_code=status.HTTP_201_CREATED,
+    summary="Register a new user",
+    description="Create a new user account with validated user details."
 )
 def signup(
     user_data: UserSignup,
     db: Session = Depends(get_db)
 ):
-
-    # if email already exists
     existing_user = db.query(User).filter(
         User.email == user_data.email
     ).first()
@@ -46,26 +54,33 @@ def signup(
     if existing_user:
         raise HTTPException(
             status_code=409,
-            detail="Email already registerd"
+            detail="Email already registered"
         )
 
     new_user = User(
-        full_name = user_data.full_name,
-        email = user_data.email,
-        phone = user_data.phone,
-        hashed_password = hash_password(user_data.password)
-        )
+        full_name=user_data.full_name,
+        email=user_data.email,
+        phone=user_data.phone,
+        hashed_password=hash_password(user_data.password)
+    )
 
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
 
-    return new_user
+    return {
+        "success": True,
+        "message": "User registered successfully",
+        "data": new_user
+    }
 
 
-
-
-@router.post("/login", response_model=TokenResponse)
+@router.post(
+    "/login",
+    response_model=TokenResponse,
+    summary="Login user",
+    description="Authenticate user credentials and generate access and refresh tokens."
+)
 def login(
     request: Request,
     login_data: OAuth2PasswordRequestForm = Depends(),
@@ -86,7 +101,6 @@ def login(
             headers={"Retry-After": str(retry_after)}
         )
 
-    # Database query
     try:
         user = db.query(User).filter(
             User.email == login_data.username
@@ -136,25 +150,38 @@ def login(
     }
 
 
-
-
-@router.get("/me",response_model=UserResponse)
+@router.get(
+    "/me",
+    response_model=APIResponse[UserResponse],
+    summary="Get current user profile",
+    description="Fetch the profile details of the currently authenticated user."
+)
 def get_my_profile(
-        current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user)
 ):
-    return current_user    
+    return {
+        "success": True,
+        "message": "Profile fetched successfully",
+        "data": current_user
+    }
 
 
-@router.post("/refresh")
+@router.post(
+    "/refresh",
+    response_model=APIResponse[dict],
+    summary="Refresh access token",
+    description="Generate a new access token using a valid refresh token."
+)
 def refresh_access_token(
     token_data: RefreshTokenRequest,
     db: Session = Depends(get_db)
 ):
     if is_token_blacklisted(token_data.refresh_token):
         raise HTTPException(
-        status_code=401,
-        detail="Refresh token has been revoked. Please login again."
-    )
+            status_code=401,
+            detail="Refresh token has been revoked. Please login again."
+        )
+
     payload = verify_refresh_token(token_data.refresh_token)
 
     if payload is None:
@@ -171,7 +198,9 @@ def refresh_access_token(
             detail="Invalid refresh token payload"
         )
 
-    user = db.query(User).filter(User.id == int(user_id)).first()
+    user = db.query(User).filter(
+        User.id == int(user_id)
+    ).first()
 
     if user is None or not user.is_active:
         raise HTTPException(
@@ -185,11 +214,21 @@ def refresh_access_token(
     })
 
     return {
-        "access_token": new_access_token,
-        "token_type": "bearer"
+        "success": True,
+        "message": "Access token refreshed successfully",
+        "data": {
+            "access_token": new_access_token,
+            "token_type": "bearer"
+        }
     }
 
-@router.post("/logout")
+
+@router.post(
+    "/logout",
+    response_model=APIResponse[dict],
+    summary="Logout user",
+    description="Revoke the current access token and supplied refresh token."
+)
 def logout(
     token_data: LogoutRequest,
     token: str = Depends(oauth2_scheme),
@@ -207,8 +246,10 @@ def logout(
             detail="Invalid or expired token"
         )
 
-    if access_payload.get("sub") != str(current_user.id) or \
-       refresh_payload.get("sub") != str(current_user.id):
+    if (
+        access_payload.get("sub") != str(current_user.id)
+        or refresh_payload.get("sub") != str(current_user.id)
+    ):
         raise HTTPException(
             status_code=401,
             detail="Tokens do not belong to the logged-in user"
@@ -229,5 +270,9 @@ def logout(
         blacklist_token(refresh_token, refresh_remaining)
 
     return {
-        "message": "Successfully logged out"
+        "success": True,
+        "message": "Successfully logged out",
+        "data": {
+            "logged_out": True
+        }
     }

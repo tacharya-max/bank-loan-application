@@ -1,11 +1,15 @@
+
 from fastapi import Query
 
 
 def pagination(
-    skip: int = Query(0, ge=0),
+    page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100)
 ):
+    skip = (page - 1) * limit
+
     return {
-        "skip": skip,
-        "limit": limit
+        "page": page,
+        "limit": limit,
+        "skip": skip
     }
