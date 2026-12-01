@@ -17,6 +17,7 @@ from utils.pagination import pagination
 from utils.redis_client import clear_user_loan_cache, redis_client
 
 logger = logging.getLogger(__name__)
+
 router = APIRouter()
 
 
@@ -31,6 +32,7 @@ LOAN_EXAMPLE = {
     "state": "Madhya Pradesh",
     "pincode": "452001"
 }
+
 
 LOAN_LIST_EXAMPLE = {
     "success": True,
@@ -89,19 +91,19 @@ def search_loan_applications(
 
     if current_user.role == "applicant":
         query = query.filter(
-        LoanApplicationModel.user_id == current_user.id
-    )
+            LoanApplicationModel.user_id == current_user.id
+        )
 
     elif current_user.role == "loan_officer":
         query = query.filter(
-        LoanApplicationModel.assigned_officer_id == current_user.id
-    )
+            LoanApplicationModel.assigned_officer_id == current_user.id
+        )
 
     elif current_user.role != "admin":
         raise HTTPException(
-        status_code=403,
-        detail="You are not allowed to search loan applications"
-    )
+            status_code=403,
+            detail="You are not allowed to search loan applications"
+        )
 
     if loan_type is not None:
         query = query.filter(
@@ -205,7 +207,7 @@ def get_info(response: Response):
     }
 
 
-# 6. Get All Loan Applications
+# 4. Get All Loan Applications
 @router.get(
     "/",
     response_model=APIResponse[PaginatedData[LoanResponse]],
@@ -281,26 +283,16 @@ def get_loan_applications(
     }
 
 
-# 7. Get Single Loan Application
+# 5. Get Single Loan Application
 @router.get(
     "/{application_id}",
     response_model=APIResponse[LoanResponse],
     summary="Get single loan application",
     description="Returns a specific loan application belonging to the authenticated user.",
     responses={
-        200: {
-            "description": "Loan application fetched successfully",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "success": True,
-                        "message": "Loan application fetched successfully",
-                        "data": LOAN_EXAMPLE
-                    }
-                }
-            }
-        },
+        200: {"description": "Loan application fetched successfully"},
         401: {"description": "Authentication required"},
+        403: {"description": "You are not allowed to access this loan"},
         404: {"description": "Loan application not found"}
     }
 )
@@ -310,14 +302,19 @@ def get_single_loan_application(
     current_user: User = Depends(get_current_user)
 ):
     loan = db.query(LoanApplicationModel).filter(
-        LoanApplicationModel.application_id == application_id,
-        LoanApplicationModel.user_id == current_user.id
+        LoanApplicationModel.application_id == application_id
     ).first()
 
     if loan is None:
         raise HTTPException(
             status_code=404,
             detail="Loan application not found"
+        )
+
+    if loan.user_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not allowed to access this loan application"
         )
 
     return {
@@ -327,7 +324,7 @@ def get_single_loan_application(
     }
 
 
-# 8. Create Loan Application
+# 6. Create Loan Application
 @router.post(
     "/",
     response_model=APIResponse[LoanResponse],
@@ -335,22 +332,7 @@ def get_single_loan_application(
     summary="Create a new loan application",
     description="Creates a loan application for the authenticated user, saves it with Pending status and sends a notification through Celery.",
     responses={
-        201: {
-            "description": "Loan application created successfully",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "success": True,
-                        "message": "Loan application created successfully",
-                        "data": {
-                            **LOAN_EXAMPLE,
-                            "application_id": 13,
-                            "loan_status": "Pending"
-                        }
-                    }
-                }
-            }
-        },
+        201: {"description": "Loan application created successfully"},
         401: {"description": "Authentication required"},
         422: {"description": "Validation error"}
     }
@@ -400,7 +382,9 @@ def create_loan(
 
     db.add(new_loan)
     db.commit()
+
     clear_user_loan_cache(current_user.id)
+
     db.refresh(new_loan)
 
     send_loan_notification.delay(
@@ -416,26 +400,16 @@ def create_loan(
     }
 
 
-# 9. Replace Loan Application (PUT)
+# 7. Replace Loan Application (PUT)
 @router.put(
     "/{application_id}",
     response_model=APIResponse[LoanResponse],
     summary="Replace loan application",
     description="Replaces all editable loan application details for the authenticated user.",
     responses={
-        200: {
-            "description": "Loan application replaced successfully",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "success": True,
-                        "message": "Loan application replaced successfully",
-                        "data": LOAN_EXAMPLE
-                    }
-                }
-            }
-        },
+        200: {"description": "Loan application replaced successfully"},
         401: {"description": "Authentication required"},
+        403: {"description": "You are not allowed to update this loan"},
         404: {"description": "Loan application not found"},
         422: {"description": "Validation error"}
     }
@@ -463,14 +437,19 @@ def replace_loan(
     current_user: User = Depends(get_current_user)
 ):
     existing_loan = db.query(LoanApplicationModel).filter(
-        LoanApplicationModel.application_id == application_id,
-        LoanApplicationModel.user_id == current_user.id
+        LoanApplicationModel.application_id == application_id
     ).first()
 
     if existing_loan is None:
         raise HTTPException(
             status_code=404,
             detail="Loan application not found"
+        )
+
+    if existing_loan.user_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not allowed to update this loan application"
         )
 
     existing_loan.loan_type = loan.loan_type
@@ -480,7 +459,9 @@ def replace_loan(
     existing_loan.pincode = loan.address.pincode
 
     db.commit()
+
     clear_user_loan_cache(current_user.id)
+
     db.refresh(existing_loan)
 
     return {
@@ -490,26 +471,16 @@ def replace_loan(
     }
 
 
-# 10. Partially Update Loan Application (PATCH)
+# 8. Partially Update Loan Application (PATCH)
 @router.patch(
     "/{application_id}",
     response_model=APIResponse[LoanResponse],
     summary="Update loan application",
     description="Partially updates the specified loan application. Only supplied fields are modified.",
     responses={
-        200: {
-            "description": "Loan application updated successfully",
-            "content": {
-                "application/json": {
-                    "example": {
-                        "success": True,
-                        "message": "Loan application updated successfully",
-                        "data": LOAN_EXAMPLE
-                    }
-                }
-            }
-        },
+        200: {"description": "Loan application updated successfully"},
         401: {"description": "Authentication required"},
+        403: {"description": "You are not allowed to update this loan"},
         404: {"description": "Loan application not found"},
         422: {"description": "Validation error"}
     }
@@ -541,14 +512,19 @@ def update_loan_application(
     current_user: User = Depends(get_current_user)
 ):
     existing_loan = db.query(LoanApplicationModel).filter(
-        LoanApplicationModel.application_id == application_id,
-        LoanApplicationModel.user_id == current_user.id
+        LoanApplicationModel.application_id == application_id
     ).first()
 
     if existing_loan is None:
         raise HTTPException(
             status_code=404,
             detail="Loan application not found"
+        )
+
+    if existing_loan.user_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not allowed to update this loan application"
         )
 
     update_data = loan.model_dump(exclude_unset=True)
@@ -566,7 +542,9 @@ def update_loan_application(
             setattr(existing_loan, field, value)
 
     db.commit()
+
     clear_user_loan_cache(current_user.id)
+
     db.refresh(existing_loan)
 
     return {
@@ -576,17 +554,16 @@ def update_loan_application(
     }
 
 
-# 11. Delete Loan Application
+# 9. Delete Loan Application
 @router.delete(
     "/{application_id}",
     status_code=204,
     summary="Delete loan application",
     description="Deletes the specified loan application belonging to the authenticated user. Returns HTTP 204 with no response body on success.",
     responses={
-        204: {
-            "description": "Loan application deleted successfully. No response body."
-        },
+        204: {"description": "Loan application deleted successfully"},
         401: {"description": "Authentication required"},
+        403: {"description": "You are not allowed to delete this loan"},
         404: {"description": "Loan application not found"}
     }
 )
@@ -596,8 +573,7 @@ def delete_loan(
     current_user: User = Depends(get_current_user)
 ):
     existing_loan = db.query(LoanApplicationModel).filter(
-        LoanApplicationModel.application_id == application_id,
-        LoanApplicationModel.user_id == current_user.id
+        LoanApplicationModel.application_id == application_id
     ).first()
 
     if existing_loan is None:
@@ -606,8 +582,15 @@ def delete_loan(
             detail="Loan application not found"
         )
 
+    if existing_loan.user_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not allowed to delete this loan application"
+        )
+
     db.delete(existing_loan)
     db.commit()
+
     clear_user_loan_cache(current_user.id)
 
     return Response(status_code=204)

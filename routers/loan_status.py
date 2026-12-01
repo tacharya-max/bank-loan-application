@@ -79,7 +79,7 @@ def get_loan_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    loan = get_loan_access_query(db, current_user).filter(
+    loan = db.query(LoanApplicationModel).filter(
         LoanApplicationModel.application_id == application_id
     ).first()
 
@@ -87,6 +87,27 @@ def get_loan_status(
         raise HTTPException(
             status_code=404,
             detail="Loan status not found"
+        )
+
+    if current_user.role == "applicant" and loan.user_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorized to access this loan"
+        )
+
+    if (
+        current_user.role == "loan_officer"
+        and loan.assigned_officer_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorized to access this loan"
+        )
+
+    if current_user.role not in ["applicant", "loan_officer", "admin"]:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorized to access loan statuses"
         )
 
     return {
@@ -169,21 +190,23 @@ def update_loan_status(
         require_role("loan_officer", "admin")
     )
 ):
-    query = db.query(LoanApplicationModel).filter(
+    existing_loan = db.query(LoanApplicationModel).filter(
         LoanApplicationModel.application_id == application_id
-    )
-
-    if current_user.role == "loan_officer":
-        query = query.filter(
-            LoanApplicationModel.assigned_officer_id == current_user.id
-        )
-
-    existing_loan = query.first()
+    ).first()
 
     if existing_loan is None:
         raise HTTPException(
             status_code=404,
-            detail="Loan application not found or not assigned to you"
+            detail="Loan application not found"
+        )
+
+    if (
+        current_user.role == "loan_officer"
+        and existing_loan.assigned_officer_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorized to update this loan"
         )
 
     existing_loan.loan_status = update.loan_status
