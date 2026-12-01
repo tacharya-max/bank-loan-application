@@ -461,3 +461,91 @@ def test_invalid_refresh_token_rejected(client):
     assert response.json()["message"] == (
         "Invalid or expired refresh token"
     )
+
+
+
+def test_loan_crud_lifecycle(client, auth_token, monkeypatch):
+    # Avoid external Redis and Celery calls during this test
+    monkeypatch.setattr(
+        "routers.loan_applications.clear_user_loan_cache",
+        lambda user_id: None
+    )
+    monkeypatch.setattr(
+        "routers.loan_applications.send_loan_notification.delay",
+        lambda *args: None
+    )
+
+    headers = {"Authorization": f"Bearer {auth_token}"}
+
+    # 1. Create loan
+    create_response = client.post(
+        "/api/v1/loan-applications/",
+        headers=headers,
+        json={
+            "loan_type": "Personal",
+            "loan_amount": 500000,
+            "address": {
+                "city": "Indore",
+                "state": "Madhya Pradesh",
+                "pincode": "452001"
+            }
+        }
+    )
+
+    assert create_response.status_code == 201
+    assert create_response.json()["success"] is True
+
+    application_id = create_response.json()["data"]["application_id"]
+
+    # 2. Get loan
+    get_response = client.get(
+        f"/api/v1/loan-applications/{application_id}",
+        headers=headers
+    )
+
+    assert get_response.status_code == 200
+    assert get_response.json()["data"]["loan_type"] == "Personal"
+
+    # 3. Replace loan using PUT
+    put_response = client.put(
+        f"/api/v1/loan-applications/{application_id}",
+        headers=headers,
+        json={
+            "loan_type": "Home",
+            "loan_amount": 800000,
+            "address": {
+                "city": "Bhopal",
+                "state": "Madhya Pradesh",
+                "pincode": "462001"
+            }
+        }
+    )
+
+    assert put_response.status_code == 200
+    assert put_response.json()["data"]["loan_type"] == "Home"
+
+    # 4. Partially update using PATCH
+    patch_response = client.patch(
+        f"/api/v1/loan-applications/{application_id}",
+        headers=headers,
+        json={"loan_amount": 600000}
+    )
+
+    assert patch_response.status_code == 200
+    assert float(patch_response.json()["data"]["loan_amount"]) == 600000
+
+    # 5. Delete loan
+    delete_response = client.delete(
+        f"/api/v1/loan-applications/{application_id}",
+        headers=headers
+    )
+
+    assert delete_response.status_code == 204
+
+    # 6. Verify deleted loan returns 404
+    final_response = client.get(
+        f"/api/v1/loan-applications/{application_id}",
+        headers=headers
+    )
+
+    assert final_response.status_code == 404
